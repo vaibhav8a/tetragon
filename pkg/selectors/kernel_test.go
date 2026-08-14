@@ -1039,11 +1039,18 @@ func TestMultipleSelectorsExample(t *testing.T) {
 		expectedLen += 4
 	}
 
+	selectorLen := 96
+	secondOff := 100
+	if matchCmdArgsEnabled() {
+		selectorLen += 24
+		secondOff += 24
+	}
+
 	// value               absolute offset    explanation
 	expU32Push(2)                 // off: 0       number of selectors
 	expU32Push(8)                 // off: 4       relative ofset of 1st selector (4 + 8 = 12)
-	expU32Push(100)               // off: 8       relative ofset of 2nd selector (8 + 124 = 132)
-	expU32Push(96)                // off: 12      selector1: length (76 + 12 = 96)
+	expU32Push(secondOff)         // off: 8       relative offset of second selector
+	expU32Push(selectorLen)       // off: 12      selector1: length
 	expU32Push(24)                // off: 16      selector1: MatchPIDs: len
 	expU32Push(SelectorOpNotIn)   // off: 20      selector1: MatchPIDs[0]: op
 	expU32Push(0)                 // off: 24      selector1: MatchPIDs[0]: flags
@@ -1066,8 +1073,14 @@ func TestMultipleSelectorsExample(t *testing.T) {
 	expU32Push(gt.GenericIntType) // off: 116     selector1: matchArgs: arg0: type
 	expU32Push(10)                // off: 120     selector1: matchArgs: arg0: val0: 10
 	expU32Push(20)                // off: 124     selector1: matchArgs: arg0: val1: 20
-	expU32Push(4)                 // off: 128     selector1: matchActions: length
-	expU32Push(96)                // off: 132     selector2: length
+	if matchCmdArgsEnabled() {
+		expU32Push(24) // off: 104     selector1: matchCmdArgs: len
+		for range 5 {
+			expU32Push(0) // off: 108-124 selector1: matchCmdArgs offsets
+		}
+	}
+	expU32Push(4)           // selector1: matchActions: length
+	expU32Push(selectorLen) // selector2: length
 	// ... everything else should be the same as selector1 ...
 
 	if bytes.Equal(expected[:expectedLen], b[:expectedLen]) == false {
@@ -1088,7 +1101,7 @@ func TestInitKernelSelectors(t *testing.T) {
 	}
 
 	expectedSelsizeLarge := []byte{
-		0x40, 0x01, 0x00, 0x00, // size = pids + args + actions + namespaces + namespacesChanges + capabilities + capabilityChanges + 4
+		0x58, 0x01, 0x00, 0x00, // size = pids + args + cmdArgs + actions + namespaces + namespacesChanges + capabilities + capabilityChanges + 4
 	}
 
 	expectedFilters := []byte{
@@ -1204,6 +1217,14 @@ func TestInitKernelSelectors(t *testing.T) {
 		0x01, 0x00, 0x00, 0x00, // value type == int
 		0x01, 0x00, 0x00, 0x00, // value 1
 		0x02, 0x00, 0x00, 0x00, // value 2
+
+		// empty command argument filters
+		24, 0x00, 0x00, 0x00, // size = 5 offsets + 4
+		0x00, 0x00, 0x00, 0x00, // arg[0] offset
+		0x00, 0x00, 0x00, 0x00, // arg[1] offset
+		0x00, 0x00, 0x00, 0x00, // arg[2] offset
+		0x00, 0x00, 0x00, 0x00, // arg[3] offset
+		0x00, 0x00, 0x00, 0x00, // arg[4] offset
 
 		// actions header
 		28, 0x00, 0x00, 0x00, // size = (6 * sizeof(uint32) * number of actions) + args
@@ -1371,9 +1392,14 @@ func TestReturnSelectorArgInt(t *testing.T) {
 		expectedLen += 4
 	}
 
+	selectorLength := 56
+	if matchCmdArgsEnabled() {
+		selectorLength += 24
+	}
+
 	expU32Push(1)                 // off: 0       number of selectors
 	expU32Push(4)                 // off: 4       relative ofset of selector (4 + 4 = 8)
-	expU32Push(56)                // off: 8       selector: length
+	expU32Push(selectorLength)    // off: 8       selector: length
 	expU32Push(48)                // off: 12      selector: matchReturnArgs length
 	expU32Push(24)                // off: 16      selector: matchReturnArgs arg offset[0]
 	expU32Push(0)                 // off: 20      selector: matchReturnArgs arg offset[1]
@@ -1386,7 +1412,13 @@ func TestReturnSelectorArgInt(t *testing.T) {
 	expU32Push(gt.GenericIntType) // off: 48      selector: matchReturnArgs[0].Type
 	expU32Push(10)                // off: 52      selector: matchReturnArgs[0].Values[0]
 	expU32Push(20)                // off: 56      selector: matchReturnArgs[0].Values[1]
-	expU32Push(4)                 // off: 60      selector: MatchActions length
+	if matchCmdArgsEnabled() {
+		expU32Push(24) // off: 60      selector: matchCmdArgs length
+		for range 5 {
+			expU32Push(0) // off: 64-80   selector: matchCmdArgs offsets
+		}
+	}
+	expU32Push(4) // off: 84/60   selector: MatchActions length
 
 	if bytes.Equal(expected[:expectedLen], b[:expectedLen]) == false {
 		t.Errorf("\ngot: %v\nexp: %v\n", b[:expectedLen], expected[:expectedLen])

@@ -159,6 +159,8 @@ const (
 	KeyServerTLSKeyFile           = "server-tls-key-file"
 	KeyServerTLSClientCAFiles     = "server-tls-client-ca-files"
 	KeyServerTLSRequireClientCert = "server-tls-require-client-cert"
+
+	KeyBpfDebug = "bpf-debug"
 )
 
 type UsernameMetadaCode int
@@ -355,6 +357,8 @@ func ReadAndSetFlags() error {
 	if err := validateServerTLSConfig(Config); err != nil {
 		return err
 	}
+
+	Config.BPFDebug = viper.GetBool(KeyBpfDebug)
 
 	warnIgnoredProcessCacheFlags(Config)
 
@@ -647,4 +651,6 @@ func AddFlags(flags *pflag.FlagSet) {
 	flags.String(KeyServerTLSKeyFile, "", "Path to the PEM-encoded private key matching --"+KeyServerTLSCertFile+". Required when --"+KeyServerTLSCertFile+" is set.")
 	flags.StringSlice(KeyServerTLSClientCAFiles, []string{}, "Paths to PEM-encoded CA bundles used to verify client certificates. Required when --"+KeyServerTLSRequireClientCert+" is true.")
 	flags.Bool(KeyServerTLSRequireClientCert, false, "Require and verify client certificates (mTLS). Requires --"+KeyServerTLSClientCAFiles+".")
+
+	flags.Bool(KeyBpfDebug, false, "Enable BPF messages as debug messages. Make sure to set log-level to debug too.")
 }

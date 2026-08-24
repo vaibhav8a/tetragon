@@ -163,6 +163,8 @@ type config struct {
 	// its ClientAuth policy to RequireAndVerifyClientCert; ServerTLSClientCAFiles
 	// must be non-empty.
 	ServerTLSRequireClientCert bool
+
+	BPFDebug bool
 }
 
 var (

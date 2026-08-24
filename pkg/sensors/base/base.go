@@ -163,6 +163,10 @@ func setupSensor() {
 		Execve.RewriteConstants["PARENTS_MAP_ENABLED"] = uint8(1)
 	}
 
+	if !config.EnableV511Progs() && option.Config.BPFDebug {
+		Execve.RewriteConstants["BPF_DEBUG_ENABLED"] = uint8(1)
+	}
+
 	if option.Config.ParentsMapEnabled {
 		entries = GetExecveEntries(option.Config.ParentsMapEntries, option.Config.ParentsMapSize)
 		ParentBinariesMap.SetMaxEntries(entries)

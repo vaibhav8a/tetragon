@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -673,6 +674,10 @@ func tetragonExecuteCtx(ctx context.Context, cancel context.CancelFunc, ready fu
 		go logStatus(ctx, obs)
 	}
 
+	if option.Config.BPFDebug {
+		go logBPFDebug(ctx)
+	}
+
 	return obs.StartReady(ctx, ready)
 }
 
@@ -769,6 +774,35 @@ func logStatus(ctx context.Context, obs *observer.Observer) {
 				obs.PrintStats()
 				prevLost = lost
 				prevErrors = errors
+			}
+		}
+	}
+}
+
+func logBPFDebug(ctx context.Context) {
+	f, err := os.Open("/sys/kernel/debug/tracing/trace_pipe")
+	if err != nil {
+		log.Warn("failed to open /sys/kernel/debug/tracing/trace_pipe", "err", err)
+		return
+	}
+
+	buf := make([]byte, 4096)
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		n, err := f.Read(buf)
+		if n > 0 {
+			// Only print tetragon messages
+			i := strings.Index(string(buf[:n]), "tetragon: ")
+			if i != -1 {
+				// Drop all stuff before tetragon prefix
+				logger.GetLogger().Debug("bpf | " + string(buf[i:n]))
+			}
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return
 			}
 		}
 	}
